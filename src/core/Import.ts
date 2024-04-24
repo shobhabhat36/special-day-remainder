@@ -1,56 +1,67 @@
-import Contacts from 'react-native-contacts';
-import {PermissionsAndroid, Platform} from "react-native";
-import {compact, map} from "lodash";
+import {compact, findIndex, map} from "lodash";
 import {Days} from "../Constants";
 import {storeData} from "./Store";
 import {ContactProps} from "../component/Contacts";
+import * as Contacts from "expo-contacts";
 
-const getBirthday = (birthday: Contacts.Birthday): string => {
+const getDayString = (birthday: Contacts.Date ): string => {
   const { day, month, year } = birthday;
-  return compact(Array.from([day, month, year])).join("-");
+  return compact(Array.from([day, month + 1, year])).join("-");
 }
 
 const getPhoneNumbers = (numbers: Contacts.PhoneNumber[]): string[] => map(numbers, "number");
 
-const createContactList = async (contacts: Contacts.Contact[]): Promise<void> => {
+const getAnniversaryIfExists = (dates: Contacts.Date[]) => {
+  const hasAnniversaryAt = findIndex(dates, { label: "anniversary"});
+  if (hasAnniversaryAt < 0) {
+    return null;
+  }
+  return getDayString(dates[hasAnniversaryAt]);
+};
+
+const createContactListExpo = async (contacts: Contacts.Contact[]): Promise<void> => {
   if (!contacts) {
     console.log("Contacts are empty");
     return;
   }
-  // handle contacts already in sync
-  const list: ContactProps[] = compact(contacts.map(contact => {
+  // todo: handle contacts already in sync
+  const anniversaries: ContactProps[] = [];
+  const birthdays: ContactProps[] = compact(contacts.map(contact => {
     if (!contact.birthday) {
       return null;
     }
-    const name = `${contact.givenName} ${contact.familyName}`.trim();
-    const birthday = getBirthday(contact.birthday);
+    const birthday = getDayString(contact.birthday);
     const phoneNumbers = getPhoneNumbers(contact.phoneNumbers);
+    const anniversary = getAnniversaryIfExists(contact.dates);
+    if (anniversary) {
+      anniversaries.push({
+        recordID: contact.id + ":A",
+        name: contact.name,
+        field: Days.ANNIVERSARY,
+        date: anniversary,
+        phoneNumbers,
+      });
+    }
+    // const relationship = relationships
 
     return {
-      recordID: contact.recordID,
-      name,
+      recordID: contact.id,
+      name: contact.name,
       field: Days.BIRTHDAY,
       date: birthday,
       phoneNumbers,
-      imAddresses: contact.imAddresses
     };
   }));
-  await storeData(list);
+  await storeData(birthdays.concat(anniversaries));
 };
 
-export const importContacts = () => {
-  console.log("import contacts");
-  if (Platform.OS === 'android') {
-    PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_CONTACTS, {
-      title: 'Contacts',
-      message: 'ContactsList app would like to access your contacts.',
-      buttonPositive: 'Accept',
-    }).then(value => {
-      if (value === 'granted') {
-        Contacts.getAll().then(contacts => console.log(contacts));
-      }
-    });
-  } else {
-    Contacts.getAll().then(createContactList);
+export const importContactsFromExpo = async () => {
+  const { status } = await Contacts.requestPermissionsAsync();
+  if (status === 'granted') {
+    const { data: contacts } = await Contacts.getContactsAsync();
+
+    if (contacts.length > 0) {
+      await createContactListExpo(contacts);
+    }
   }
-};
+}

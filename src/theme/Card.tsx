@@ -4,7 +4,7 @@ import {ColorType, defaultColor} from "./Colors";
 import {defaultSpacing, Spacing} from "./Layout";
 
 type CardProps = {
-  title: string;
+  title?: string;
   layout?: StyleProp<FlexStyle>;
   children: ReactElement;
   desc?: string;
@@ -12,10 +12,12 @@ type CardProps = {
 
 export const Card = (props: CardProps) => {
   return <View style={[styles.layout, props.layout]}>
-    <Text style={styles.title}>{props.title}</Text>
-    <View>
-      <Text>{props.desc}</Text>
-    </View>
+    {props.title ? <Text style={styles.title}>{props.title}</Text> : <></>}
+    { props.desc
+      ? <View>
+          <Text>{props.desc}</Text>
+        </View>
+      : <></> }
     {props.children}
   </View>
 };
@@ -24,12 +26,13 @@ export const IconCard = (props: CardProps & { iconSource: ImageSourcePropType })
   return <View style={[styles.layout, props.layout]}>
     <View style={styles.iconContainer}>
       <Image source={props.iconSource} style={styles.icon}/>
-      <Text style={[styles.title, { alignSelf: "center" }]}>{props.title}</Text>
+      {props.title ? <Text style={[styles.title, { alignSelf: "center" }]}>{props.title}</Text> : <></>}
     </View>
     { props.desc
-      && <View style={styles.desc}>
+      ? <View style={styles.desc}>
         <Text>{props.desc}</Text>
       </View>
+      : <></>
     }
     {props.children}
   </View>

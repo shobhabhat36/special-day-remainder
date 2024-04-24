@@ -10,6 +10,7 @@ import {retrieveData} from "../core/Store";
 import {useIsFocused} from "@react-navigation/native";
 import {SwipeListView} from "react-native-swipe-list-view";
 import {ColorType, defaultColor} from "../theme/Colors";
+import {EmptyPage} from "../theme/EmptyPage";
 
 export type ContactProps = {
   recordID: string;
@@ -17,8 +18,7 @@ export type ContactProps = {
   phoneNumbers?: string[];
   field: Days;
   date: string;
-  parent?: ContactProps;
-  partner?: ContactProps;
+  relationship?: { type: string; id: string }
 };
 
 type CalculatedContactProps = {
@@ -60,14 +60,14 @@ const DayIcon = ({type}: { type: Days }): ReactElement => {
 const isAnniversary = (field: Days) => field === Days.ANNIVERSARY;
 
 const Contact: React.FC<{ detail: CalculatedContactProps }> = (
-  { detail: { name, field, date, age, occursIn, nextAge, parent, partner} }
+  { detail: { name, field, date, age, occursIn, nextAge} }
 ): ReactElement => {
   const specialDate = moment(date, DATE_FORMAT);
-  const nameTitle = isAnniversary(field) ? `${name} & ${partner.name}` : name;
-  return <Card title={nameTitle}>
+  const occursInMessage = (isAnniversary(field) ? "Completing" : "Turning") + ` ${nextAge} in ${occursIn} days`;
+  return <Card title={name}>
     <View>
       <Text>{age}</Text>
-      <Text>Turning {nextAge} in {occursIn} days</Text>
+      <Text>{occursInMessage}</Text>
       <View style={styles.day}>
         <DayIcon type={field} />
         <Text>{specialDate.format(SPECIAL_DATE_FORMAT)}</Text>
@@ -88,7 +88,7 @@ const getAgeAdded = (contacts: ContactProps[]): CalculatedContactProps[] =>
   });
 
 const getSorted = (contacts: CalculatedContactProps[]) =>
-  contacts.sort((a, b) => a.occursIn - b.occursIn);
+  [...contacts].sort((a, b) => a.occursIn - b.occursIn);
 
 export const Contacts: React.FC = (): ReactElement => {
   const [contacts, setContacts] = useState<CalculatedContactProps[]>([]);
@@ -136,7 +136,7 @@ export const Contacts: React.FC = (): ReactElement => {
       renderItem={contact => <Contact detail={contact.item}/>}
       renderHiddenItem={renderActionItems}
       keyExtractor={item => item.recordID}
-      ListEmptyComponent={<View><Text>The list is empty</Text></View>}
+      ListEmptyComponent={<EmptyPage message={"No contacts"} desc={"Import contacts from configure page or add new"} />}
       leftOpenValue={0}
       rightOpenValue={-110}
       previewRowKey={'0'}
